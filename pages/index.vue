@@ -46,7 +46,7 @@ export default class Index extends Vue {
     {
       id: 0,
       title: "Kitty Kitten cat",
-      timeleft: "2 days",
+      timeleft: "",
       img: "/_nuxt/static/img/dummy-kitty.png",
       price: "0.113",
       category: {
@@ -61,6 +61,7 @@ export default class Index extends Vue {
       id: 0,
       title: "Kitty Kitten cat",
       timeleft: "2 days",
+      onSale: true,
       img: "/_nuxt/static/img/dummy-kitty.png",
       price: "0.113",
       category: {
@@ -74,7 +75,7 @@ export default class Index extends Vue {
     {
       id: 0,
       title: "Kitty Kitten cat",
-      timeleft: "2 days",
+      onSale: true,
       img: "/_nuxt/static/img/dummy-kitty.png",
       price: "0.113",
       category: {

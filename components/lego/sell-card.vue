@@ -6,7 +6,7 @@
   >
     <on-sale-tag v-if="order.onSale && !onlyToken" :time="order.timeleft" />
 
-    <div class="img-wrapper d-flex justify-content-center">
+    <div class="img-wrapper d-flex ps-t-12 justify-content-center">
       <img
         :src="order.token.img_url"
         class="asset-img align-self-center"
@@ -20,12 +20,17 @@
       v-bind:style="{background: 'linear-gradient( 360deg,'+bg+'0%, rgba(236, 235, 223, 0) 100%)'}"
     ></div>
     <div class="category-pill d-flex mx-auto ms-t-20 ms-b-16" v-if="category">
-      <img :src="category.img_url" :alt="category.name" class="icon ms-2 ms-r-4 align-self-center" />
-      <div class="font-caps font-medium caps align-self-center ps-r-6 ps-t-1">{{category.name}}</div>
+      <img
+        :src="category.img_url"
+        :alt="category.name"
+        class="icon ms-2 ms-l-4 ms-r-4 align-self-center"
+      />
+      <div class="font-caps font-medium caps align-self-center ps-r-6">{{category.name}}</div>
     </div>
     <h3
-      class="w-100 title font-body-small font-medium ms-b-8"
+      class="w-100 title font-body-small font-medium ms-b-8 ps-x-12"
       :class="{'ms-b-16': onlyToken}"
+      :title="order.token.name"
     >{{order.token.name}}</h3>
     <div
       class="price font-body-small ms-b-20"
@@ -33,7 +38,7 @@
     >{{order.price}} {{erc20Token.symbol}}</div>
     <div
       class="actions matic-chain d-flex justify-content-between text-center w-100 d-flex"
-      v-if="isMyAccount && onlyToken"
+      v-if="isMyAccount && !isMainToken && onlyToken"
     >
       <a class="btn btn-transparent w-50 align-self-center" @click.prevent="sell(order.id)">Sell</a>
       <a class="btn btn-transparent w-50 align-self-center" @click.prevent="transfer()">Transfer</a>
@@ -49,11 +54,11 @@
     </div>
     <div
       class="actions matic-chain d-flex justify-content-between text-center w-100 d-flex"
-      v-if="false && isMyAccount"
+      v-if="isMainToken && isMyAccount"
     >
       <a
         class="btn btn-transparent w-100 align-self-center"
-        @click.prevent="moveToMatic()"
+        @click.prevent="moveToMatic(order)"
       >Move to Matic</a>
     </div>
     <div
@@ -84,44 +89,54 @@ import OnSaleTag from "~/components/lego/token/on-sale-tag";
   props: {
     order: {
       type: Object,
-      required: true
+      required: true,
     },
     onlyToken: {
       type: Boolean,
       required: false,
-      default: false
+      default: false,
     },
     sell: {
       type: Function,
       required: false,
-      default: () => {}
-    }
+      default: () => {},
+    },
+    moveToMatic: {
+      type: Function,
+      required: false,
+      default: () => {},
+    },
   },
   components: { OnSaleTag },
   computed: {
     ...mapGetters("category", ["categories"]),
-    ...mapGetters("token", ["erc20Tokens"])
+    ...mapGetters("token", ["erc20Tokens"]),
+    ...mapGetters("network", ["networks"]),
   },
   middleware: [],
-  mixins: []
+  mixins: [],
 })
 export default class SellCard extends Vue {
-  bg = "#ffffff";
+  bg = "#f3f4f7";
 
   // Initial
   mounted() {}
 
   onImageLoad() {
-    const img = this.$el.querySelector(".asset-img");
-    let rgbColor = colorThief.getColor(img);
-    if (rgbColor) {
-      let hsl = rgbToHsl({
-        r: rgbColor[0],
-        g: rgbColor[1],
-        b: rgbColor[2]
-      });
-      this.bg = `hsl(${hsl.h},${hsl.s}%,${hsl.l}%)`;
-    } else this.bg = "#ffffff";
+    try {
+      const img = this.$el.querySelector(".asset-img");
+      let rgbColor = colorThief.getColor(img);
+      if (rgbColor) {
+        let hsl = rgbToHsl({
+          r: rgbColor[0],
+          g: rgbColor[1],
+          b: rgbColor[2],
+        });
+        this.bg = `hsl(${hsl.h},${hsl.s}%,${hsl.l}%)`;
+      } else this.bg = "#f3f4f7";
+    } catch (error) {
+      this.bg = "#f3f4f7";
+    }
   }
 
   // Get
@@ -134,12 +149,12 @@ export default class SellCard extends Vue {
 
   get erc20Token() {
     return this.erc20Tokens.find(
-      token => token.id === this.order.erc20tokens_id
+      (token) => token.id === this.order.erc20tokens_id
     );
   }
 
   get category() {
-    return this.categories.find(item => item.id === this.order.categories_id);
+    return this.categories.find((item) => item.id === this.order.categories_id);
   }
 
   get sellTagData() {
@@ -151,12 +166,16 @@ export default class SellCard extends Vue {
     }
   }
 
+  get isMainToken() {
+    if (this.order.chainId) {
+      return this.order.chainId === this.networks.main.chainId;
+    }
+    return false;
+  }
+
   // Actions
   transfer() {
     console.log("transfer");
-  }
-  moveToMatic() {
-    console.log("moveToMatic");
   }
   moveToEthereum() {
     console.log("moveToEthereum");
@@ -193,7 +212,8 @@ a {
     max-height: 258px;
     overflow: hidden;
     .asset-img {
-      width: 100%;
+      max-height: 100%;
+      max-width: 100%;
     }
   }
   .gradient {
@@ -203,7 +223,7 @@ a {
     position: absolute;
     background: linear-gradient(
       360deg,
-      light-color("700") 0%,
+      light-color("500") 0%,
       rgba(236, 235, 223, 0) 100%
     );
   }

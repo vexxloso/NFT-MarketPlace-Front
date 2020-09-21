@@ -1,13 +1,18 @@
 <template>
-  <div class="container-fluid p-0 m-0">
+  <div class="container-fluid p-0 m-0 fixed">
     <div class="row p-0 m-0">
-      <div class="col container-fluid sidebar-container fixed">
+      <div class="col container-fluid sidebar-container d-none d-md-block sticky-top">
         <category-sidebar />
       </div>
       <div class="col container-fluid content-container">
         <div class="row ps-y-16 ps-x-16 sticky-top tab-header">
           <div
-            class="col-12 col-lg cat-switch d-flex ms-b-16 ms-b-lg-0 justify-content-between justify-content-lg-start"
+            class="col-12 col-lg cat-switch d-flex d-md-none ms-b-16 ms-b-lg-0 justify-content-between justify-content-lg-start"
+          >
+            <categories-selector class="category-wrapper" />
+          </div>
+          <div
+            class="col-12 col-lg cat-switch d-none d-md-flex ms-b-16 ms-b-lg-0 justify-content-between justify-content-lg-start"
           >
             <div class="category d-flex ps-x-16 ps-y-8 cursor-pointer" v-if="!selectedCategory">
               <img
@@ -18,7 +23,7 @@
               <div class="font-body-large align-self-center font-medium">{{allCategory.name}}</div>
               <div
                 class="count ps-l-12 font-body-large ml-auto"
-              >{{allCategory.count}} {{$t("collectibles")}}</div>
+              >{{totalMaticNft}} {{$t("collectibles")}}</div>
             </div>
             <div class="category d-flex ps-x-16 ps-y-8 cursor-pointer" v-if="selectedCategory">
               <img
@@ -29,7 +34,7 @@
               <div class="font-body-large align-self-center font-medium">{{selectedCategory.name}}</div>
               <div
                 class="count ps-l-12 font-body-large ml-auto"
-              >{{selectedCategory.count||0}} {{$t("collectibles")}}</div>
+              >{{selectedCategory.count||displayedTokens && displayedTokens.length || 0}} {{$t("collectibles")}}</div>
             </div>
           </div>
           <div
@@ -45,14 +50,14 @@
             <button
               v-if="selectedCategory"
               class="btn btn-primary ps-x-32 ms-l-sm-20 ms-t-16 ms-t-sm-0 text-nowrap"
-            >{{$t('ethereumTab.depositBtn', {count: selectedCategory.count || 0})}}</button>
+            >{{$t('maticTab.withdrawBtn', {count: selectedTokens && selectedTokens.length || displayedTokens && displayedTokens.length || 0})}}</button>
           </div>
         </div>
 
         <no-item
           class="ps-b-120"
           :message="exmptyMsg"
-          v-if="!displayedTokens && displayedTokens.length <= 0"
+          v-if="displayedTokens && displayedTokens.length <= 0 && !isLoadingTokens"
         />
 
         <div
@@ -64,8 +69,19 @@
             :key="token.id"
             :token="token"
             :isAllCategories="!selectedCategory"
+            :onSelectToken="onSelectToken"
+            :onSell="onSellToken"
           />
         </div>
+
+        <sell-token
+          class="text-left"
+          :show="showSellModal"
+          :close="onCloseSellModal"
+          :nftToken="selectedToken"
+          v-if="showSellModal"
+          :refreshNFTTokens="refreshNFTTokens"
+        />
 
         <div class="row ps-x-16 ps-y-40 d-flex justify-content-center text-center">
           <!-- matic loader here -->
@@ -76,7 +92,7 @@
             :text="$t('loadMore')"
             block
             lg
-            v-if="hasNextPage"
+            v-if="(hasNextPage && displayedTokens && displayedTokens.length > 0) || isLoadingTokens"
             color="light"
           ></button-loader>
         </div>
@@ -120,7 +136,7 @@ import SellToken from "~/components/lego/modals/sell-token";
   computed: {
     ...mapGetters("page", ["selectedFilters", "selectedCategory"]),
     ...mapGetters("category", ["categories", "allCategory"]),
-    ...mapGetters("account", ["account", "userOrders"]),
+    ...mapGetters("account", ["account", "userOrders", "totalMaticNft"]),
     ...mapGetters("auth", ["user"]),
     ...mapGetters("network", ["networks"]),
   },
@@ -137,12 +153,12 @@ export default class MaticNewTab extends Vue {
   // Modals
   showSellModal = false;
   selectedToken = null;
+  selectedTokens = [];
 
   tokensFullList = [];
   hasNextPage = true;
   displayTokens = 0;
   isLoadingTokens = false;
-  switchOnOff = false;
   limit = 20;
 
   mounted() {
@@ -153,12 +169,24 @@ export default class MaticNewTab extends Vue {
   onSortSelect(item) {
     this.$store.commit("page/selectedSort", item.filter);
   }
-  sellToken(id) {
-    this.selectedToken = this.tokensFullList.find((token) => token.id == id);
+  onSellToken(token_id) {
+    this.selectedToken = this.tokensFullList.find(
+      (token) => token.token_id == token_id
+    );
     this.showSellModal = true;
   }
   onCloseSellModal() {
     this.showSellModal = false;
+  }
+  onSelectToken(token) {
+    let exists = this.selectedTokens.find((t) => t.token_id === token.token_id);
+    if (typeof exists == "undefined") {
+      this.selectedTokens.push(token);
+    } else {
+      this.selectedTokens = this.selectedTokens.filter(
+        (t) => t.token_id !== token.token_id
+      );
+    }
   }
 
   // Async
@@ -208,18 +236,12 @@ export default class MaticNewTab extends Vue {
     }
     this.isLoadingTokens = false;
   }
-
+  async refreshNFTTokens() {
+    this.hasNextPage = true;
+    await this.fetchNFTTokens({ filtering: true });
+  }
   // Getters
   get displayedTokens() {
-    // if (this.switchOnOff === true) {
-    //   if (this.selectedFilters.selectedCategory) {
-    //     return this.userOrders;
-    //   }
-    //   return this.userOrders || [];
-    // }
-    // if (this.tokensFullList) {
-    // return this.tokensFullList.filter((token) => token.active_order);
-    // }
     return this.tokensFullList || [];
   }
   get ifCategory() {
@@ -236,16 +258,9 @@ export default class MaticNewTab extends Vue {
     return this.networks.matic.chainId;
   }
   get exmptyMsg() {
-    if (this.switchOnOff) {
-      return {
-        title: "Oops! No item on sale.",
-        description: "We didn’t find any item you put on sale.",
-        img: true,
-      };
-    }
     return {
-      title: "Oops! No item found on Matic chain.",
-      description: "We didn’t found any item on Matic chain.",
+      title: this.$t("maticTab.empty.title"),
+      description: this.$t("maticTab.empty.description"),
       img: true,
     };
   }
@@ -322,9 +337,27 @@ export default class MaticNewTab extends Vue {
   max-width: 348px;
   height: 100%;
   border-right: 1px solid light-color("500");
+  max-height: 77vh;
+  min-height: 77vh;
+  border-right: 1px solid #f3f4f7;
+  overflow-y: scroll;
+
+  /* Hide scrollbar for Chrome, Safari and Opera */
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
 }
 
 @media (max-width: 768px) {
+  .sticky-top {
+    &.tab-header {
+      position: relative;
+      top: 0 !important;
+      z-index: inherit;
+    }
+  }
   .category-wrapper {
     width: 100% !important;
     // margin: 0 !important;
